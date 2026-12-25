@@ -2,6 +2,7 @@ package com.samrat.sika.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
@@ -249,7 +250,7 @@ fun SikaApp(
                 Destination.Chat -> ChatScreen(
                     messages = messages,
                     onSend = sendMessage,
-                    onVoice = { startVoice { transcript -> if (!transcript.isNullOrBlank()) sendMessage(transcript) } },
+                    onVoice = startVoice
                     voiceStatus = voiceStatus,
                 )
                 Destination.Notes -> NotesScreen(
