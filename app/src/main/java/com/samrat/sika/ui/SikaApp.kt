@@ -239,13 +239,13 @@ fun SikaApp(
                     messageCount = messages.size,
                     listening = listening,
                     voiceStatus = voiceStatus,
-                    onVoice = { startVoice(sendMessage) },
+                    onVoice = { startVoice { transcript -> if (!transcript.isNullOrBlank()) sendMessage(transcript) } },
                     onNavigate = { destination = it },
                 )
                 Destination.Chat -> ChatScreen(
                     messages = messages,
                     onSend = sendMessage,
-                    onVoice = { startVoice(sendMessage) },
+                    onVoice = { startVoice { transcript -> if (!transcript.isNullOrBlank()) sendMessage(transcript) } },
                     voiceStatus = voiceStatus,
                 )
                 Destination.Notes -> NotesScreen(
