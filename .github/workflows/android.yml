@@ -32,6 +32,8 @@ jobs:
       - name: Set up Android SDK
         if: hashFiles('app/build.gradle.kts') != ''
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Set up Gradle
         if: hashFiles('app/build.gradle.kts') != ''
