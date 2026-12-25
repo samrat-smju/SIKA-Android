@@ -2,28 +2,33 @@
 
 Native Android companion to the SIKA Windows voice assistant. This repository is deliberately separate from [the original Python desktop app](https://github.com/samrat-smju/SIKA).
 
-> Development status: bootstrap in progress. The app is being implemented incrementally; do not treat planned features as shipped until they are present and verified.
-
-## Identity
+## Project identity
 
 - App: SIKA AI Assistant
 - Application ID: `com.samrat.sika`
 - Platform: Android 8.0 (API 26)+
-- Stack: Kotlin, Jetpack Compose, Material 3, MVVM, Room, DataStore
-- Branches: `main` (production), `develop` (integration)
+- Stack: Kotlin, Jetpack Compose, Material 3, MVVM, Room and DataStore
+- Branches: `main` (production), `develop` (integration), `feature/android-foundation` (current feature work)
 
-## Principles
+## Implemented in the current foundation
 
-- Native Android APIs; no WebView wrapper around the desktop app.
-- Local-first notes and conversation history.
-- Speech recognition is provided by the device speech-recognition service and may require network access. Offline recognition is shown only when the device service supports it.
-- Cloud AI is optional and is not represented as available until a provider is configured.
-- Sensitive device actions require explicit user confirmation and use public Android intents.
-- No API keys, passwords or signing secrets are committed.
+- Home dashboard with local-mode status and app navigation.
+- Chat interface with deterministic local commands, timestamps, copy and saved history.
+- Local notes with create, edit, delete and search, backed by Room.
+- Push-to-talk entry using the Android speech-recognition activity and runtime microphone permission.
+- Text-to-speech replies through Android TextToSpeech.
+- English and Bangla recognition language choices (actual availability depends on installed speech services).
+- Explicit confirmation before opening supported Android settings, camera, dialer or web search.
+- Light, dark and system themes; three accent colors persisted in DataStore.
+- Onboarding and privacy/availability explanation.
+
+## Not yet implemented
+
+Cloud AI, backend API integration, cloud synchronization, background reminders, dedicated offline speech engine, secure cloud credential storage, and production signing/release automation are not available in this foundation. Device-specific speech and TTS behavior still needs physical-phone verification. Do not describe the local command engine as a general-purpose cloud AI model.
 
 ## Build
 
-Open this project in the latest stable Android Studio, install Android SDK Platform 36, and run:
+Requirements: latest stable Android Studio, JDK 17, Android SDK Platform 36, and Build Tools 36.0.0.
 
 ```bash
 ./gradlew testDebugUnitTest
@@ -31,17 +36,25 @@ Open this project in the latest stable Android Studio, install Android SDK Platf
 ./gradlew assembleDebug
 ```
 
-Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+Windows PowerShell:
 
-The Gradle wrapper is checked in so local builds and CI use the same Gradle distribution.
+```powershell
+.\gradlew.bat testDebugUnitTest
+.\gradlew.bat lint
+.\gradlew.bat assembleDebug
+```
 
-## Documentation
+Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Architecture and privacy
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Privacy](PRIVACY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 
-## Release and verification
+Notes, chat text and preferences are stored locally. Voice is requested only when the user taps the microphone and delegated to the Android speech service, which may use online recognition. SIKA does not store raw recordings. Web search opens an external search provider after confirmation.
 
-GitHub Actions runs unit tests, Android lint, and the debug build on pushes and pull requests to `main` and `develop`. A build is considered verified only when the workflow succeeds and the resulting APK is available as an artifact. Physical-device microphone and installation checks must be reported separately from CI.
+## CI and release
+
+GitHub Actions runs unit tests, Android lint and a debug APK build on pushes and pull requests to `main` and `develop`. A build is verified only after the workflow succeeds and an APK artifact is uploaded. CI evidence does not prove behavior on every physical device.
