@@ -250,7 +250,7 @@ fun SikaApp(
                 Destination.Chat -> ChatScreen(
                     messages = messages,
                     onSend = sendMessage,
-                    onVoice = startVoice
+                    onVoice = startVoice,
                     voiceStatus = voiceStatus,
                 )
                 Destination.Notes -> NotesScreen(
