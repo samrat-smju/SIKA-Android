@@ -53,8 +53,7 @@ class SikaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             chatTurnMutex.withLock {
                 withContext(Dispatchers.IO) {
-                    repository.addMessage("user", text.trim())
-                    repository.addMessage("assistant", response.message)
+                    repository.addTurn(text.trim(), response.message)
                 }
             }
         }
@@ -73,7 +72,11 @@ class SikaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearHistory() {
-        viewModelScope.launch(Dispatchers.IO) { repository.clearMessages() }
+        viewModelScope.launch {
+            chatTurnMutex.withLock {
+                withContext(Dispatchers.IO) { repository.clearMessages() }
+            }
+        }
     }
 
     fun setThemeMode(value: String) = updatePreference("theme_mode", value)

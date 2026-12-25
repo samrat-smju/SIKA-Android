@@ -48,7 +48,7 @@ interface SikaDao {
     fun observeMessages(): Flow<List<ChatMessageEntity>>
 
     @Insert
-    suspend fun insertMessage(message: ChatMessageEntity)
+    suspend fun insertMessages(messages: List<ChatMessageEntity>)
 
     @Query("DELETE FROM messages")
     suspend fun clearMessages()

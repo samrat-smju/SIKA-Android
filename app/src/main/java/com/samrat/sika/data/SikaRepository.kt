@@ -25,12 +25,12 @@ class SikaRepository(context: Context) {
 
     suspend fun deleteNote(note: NoteEntity) = dao.deleteNote(note)
 
-    suspend fun addMessage(role: String, content: String) {
-        dao.insertMessage(
-            ChatMessageEntity(
-                role = role,
-                content = content,
-                timestamp = System.currentTimeMillis(),
+    suspend fun addTurn(userContent: String, assistantContent: String) {
+        val timestamp = System.currentTimeMillis()
+        dao.insertMessages(
+            listOf(
+                ChatMessageEntity(role = "user", content = userContent, timestamp = timestamp),
+                ChatMessageEntity(role = "assistant", content = assistantContent, timestamp = timestamp),
             ),
         )
     }
