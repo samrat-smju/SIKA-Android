@@ -17,27 +17,31 @@ object DeviceActionLauncher {
             AssistantAction.OpenBluetoothSettings -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
             AssistantAction.OpenCamera -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
             AssistantAction.OpenDialer -> Intent(Intent.ACTION_DIAL)
-            is AssistantAction.SearchWeb -> {
-                val search = Intent(Intent.ACTION_WEB_SEARCH).apply {
-                    putExtra(SearchManager.QUERY, action.query)
-                }
-                if (search.resolveActivity(context.packageManager) != null) {
-                    search
-                } else {
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://www.google.com/search?q=" + Uri.encode(action.query)),
-                    )
-                }
+            is AssistantAction.SearchWeb -> Intent(Intent.ACTION_WEB_SEARCH).apply {
+                putExtra(SearchManager.QUERY, action.query)
             }
-        }
+        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
         return try {
-            if (intent.resolveActivity(context.packageManager) == null) return false
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             true
         } catch (_: ActivityNotFoundException) {
-            false
+            if (action is AssistantAction.SearchWeb) {
+                try {
+                    val fallback = Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://www.google.com/search?q=" + Uri.encode(action.query)),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(fallback)
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    false
+                } catch (_: SecurityException) {
+                    false
+                }
+            } else {
+                false
+            }
         } catch (_: SecurityException) {
             false
         }

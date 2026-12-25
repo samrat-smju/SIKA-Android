@@ -17,11 +17,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private val Application.sikaDataStore by preferencesDataStore(name = "sika_preferences")
 
 class SikaViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = SikaRepository(application)
+    private val chatTurnMutex = Mutex()
 
     val notes = repository.notes.stateIn(
         viewModelScope,
@@ -46,9 +50,13 @@ class SikaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendMessage(text: String): AssistantResponse {
         val response = LocalAssistant.respond(text)
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.addMessage("user", text.trim())
-            repository.addMessage("assistant", response.message)
+        viewModelScope.launch {
+            chatTurnMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    repository.addMessage("user", text.trim())
+                    repository.addMessage("assistant", response.message)
+                }
+            }
         }
         return response
     }

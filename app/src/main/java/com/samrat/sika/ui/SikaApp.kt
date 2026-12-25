@@ -92,53 +92,6 @@ fun SikaApp(
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to SIKA")
         }
     }
-    val voiceCallback = remember { mutableStateOf<((String?) -> Unit)?>(null) }
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        listening = false
-        val recognized = if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        } else null
-        voiceCallback.value?.invoke(recognized)
-        voiceCallback.value = null
-        if (recognized.isNullOrBlank()) voiceStatus = "No speech captured. Try again when ready."
-    }
-    val microphonePermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            speechLauncher.launch(speechIntent)
-        } else {
-            listening = false
-            voiceCallback.value?.invoke(null)
-            voiceCallback.value = null
-            voiceStatus = "Microphone permission is needed for voice input. Text chat and notes remain available."
-        }
-    }
-
-    val startVoice: ((String?) -> Unit) -> Unit = { callback ->
-        voiceCallback.value = callback
-        listening = true
-        voiceStatus = "Listening… speech recognition is provided by your Android speech service."
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            try {
-                speechLauncher.launch(speechIntent)
-            } catch (_: Exception) {
-                listening = false
-                voiceCallback.value?.invoke(null)
-                voiceCallback.value = null
-                voiceStatus = "No compatible speech-recognition app or service was found."
-            }
-        } else {
-            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
     val sendMessage: (String) -> Unit = { raw ->
         val text = raw.trim()
         if (text.isNotEmpty()) {
@@ -146,6 +99,57 @@ fun SikaApp(
             response.action?.let { pendingAction = it }
             onSpeak(response.message)
             destination = Destination.Chat
+        }
+    }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        listening = false
+        val recognized = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        } else null
+        if (!recognized.isNullOrBlank()) {
+            sendMessage(recognized)
+        } else {
+            voiceStatus = "No speech captured. Try again when ready."
+        }
+    }
+
+    val launchSpeechRecognition: () -> Unit = {
+        try {
+            speechLauncher.launch(speechIntent)
+        } catch (_: ActivityNotFoundException) {
+            listening = false
+            voiceStatus = "No compatible speech-recognition app or service was found."
+        } catch (_: SecurityException) {
+            listening = false
+            voiceStatus = "The speech-recognition service could not be opened."
+        }
+    }
+
+    val microphonePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            launchSpeechRecognition()
+        } else {
+            listening = false
+            voiceStatus = "Microphone permission is needed for voice input. Text chat and notes remain available."
+        }
+    }
+
+    val startVoice: () -> Unit = {
+        listening = true
+        voiceStatus = "Listening… speech recognition is provided by your Android speech service."
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            launchSpeechRecognition()
+        } else {
+            microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -239,7 +243,7 @@ fun SikaApp(
                     messageCount = messages.size,
                     listening = listening,
                     voiceStatus = voiceStatus,
-                    onVoice = { startVoice { transcript -> if (!transcript.isNullOrBlank()) sendMessage(transcript) } },
+                    onVoice = startVoice,
                     onNavigate = { destination = it },
                 )
                 Destination.Chat -> ChatScreen(
@@ -440,8 +444,9 @@ private fun NotesScreen(
     onDelete: (NoteEntity) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var editing by remember { mutableStateOf<NoteEntity?>(null) }
+    var editingNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showEditor by rememberSaveable { mutableStateOf(false) }
+    val editing = notes.firstOrNull { it.id == editingNoteId }
     var pendingDelete by remember { mutableStateOf<NoteEntity?>(null) }
     val filtered = notes.filter {
         it.title.contains(query, ignoreCase = true) || it.content.contains(query, ignoreCase = true)
@@ -454,7 +459,7 @@ private fun NotesScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("My notes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Button(onClick = { editing = null; showEditor = true }) { Text("New note") }
+            Button(onClick = { editingNoteId = null; showEditor = true }) { Text("New note") }
         }
         OutlinedTextField(
             value = query,
@@ -481,7 +486,7 @@ private fun NotesScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { editing = note; showEditor = true }) { Text("Edit") }
+                            TextButton(onClick = { editingNoteId = note.id; showEditor = true }) { Text("Edit") }
                             TextButton(onClick = { pendingDelete = note }) { Text("Delete") }
                         }
                     }
@@ -493,10 +498,11 @@ private fun NotesScreen(
     if (showEditor) {
         NoteEditorDialog(
             note = editing,
-            onDismiss = { showEditor = false },
+            onDismiss = { showEditor = false; editingNoteId = null },
             onSave = { title, body ->
                 onSave(editing?.id, title, body)
                 showEditor = false
+                editingNoteId = null
             },
         )
     }
@@ -519,8 +525,8 @@ private fun NoteEditorDialog(
     onDismiss: () -> Unit,
     onSave: (String, String) -> Unit,
 ) {
-    var title by remember(note?.id) { mutableStateOf(note?.title.orEmpty()) }
-    var body by remember(note?.id) { mutableStateOf(note?.content.orEmpty()) }
+    var title by rememberSaveable(note?.id) { mutableStateOf(note?.title.orEmpty()) }
+    var body by rememberSaveable(note?.id) { mutableStateOf(note?.content.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (note == null) "New note" else "Edit note") },
