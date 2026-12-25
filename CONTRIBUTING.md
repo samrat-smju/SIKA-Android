@@ -3,7 +3,7 @@
 ## Development setup
 
 1. Install the latest stable Android Studio and JDK 17.
-2. Install Android SDK Platform 37 and Build Tools 36.0.0.
+2. Install Android SDK Platform 36 and Build Tools 36.0.0.
 3. Clone this repository and open it in Android Studio.
 4. Use the checked-in Gradle wrapper.
 

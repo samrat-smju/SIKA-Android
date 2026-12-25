@@ -28,7 +28,7 @@ Cloud AI, backend API integration, cloud synchronization, background reminders, 
 
 ## Build
 
-Requirements: latest stable Android Studio, JDK 17, Android SDK Platform 37, and Build Tools 36.0.0.
+Requirements: latest stable Android Studio, JDK 17, Android SDK Platform 36, and Build Tools 36.0.0.
 
 ```bash
 ./gradlew testDebugUnitTest
